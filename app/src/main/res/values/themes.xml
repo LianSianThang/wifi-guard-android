@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.WifiGuard" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+    </style>
+</resources>
