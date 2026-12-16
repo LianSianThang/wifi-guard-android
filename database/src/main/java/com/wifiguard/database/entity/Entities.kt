@@ -9,7 +9,8 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["ipAddress"]),
         Index(value = ["macAddress"]),
-        Index(value = ["trustStatus"])
+        Index(value = ["trustStatus"]),
+        Index(value = ["wifiNetworkKey"])
     ]
 )
 data class DeviceEntity(
@@ -35,6 +36,7 @@ data class DeviceEntity(
     val isGateway: Boolean,
     val discoverySourcesCsv: String,
     val subnetSignature: String?,
+    val wifiNetworkKey: String? = null,
     val pausedUntilEpochMs: Long? = null
 )
 

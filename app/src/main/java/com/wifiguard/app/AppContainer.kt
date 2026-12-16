@@ -37,6 +37,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -113,7 +115,8 @@ class AppContainer(context: Context) {
         deviceDao = database.deviceDao(),
         scanner = networkScanner,
         firewallEngine = firewallEngine,
-        gatewayManager = gatewayManager
+        gatewayManager = gatewayManager,
+        networkSummaryFlow = networkMonitor.networkSummary
     )
 
     val domainFilterRepository = DomainFilterRepository(
@@ -159,6 +162,16 @@ class AppContainer(context: Context) {
                 }
             }
         }
+        appScope.launch {
+            networkMonitor.networkSummary
+                .map { it.wifiNetworkKey }
+                .distinctUntilChanged()
+                .collect { networkKey ->
+                    if (networkKey != null) {
+                        runCatching { networkScanner.scanNow() }
+                    }
+                }
+        }
     }
 
     fun createDashboardViewModel(): DashboardViewModel = DashboardViewModel(
@@ -179,7 +192,8 @@ class AppContainer(context: Context) {
         firewallEngine = firewallEngine,
         whitelistRepository = whitelistRepository,
         blacklistRepository = blacklistRepository,
-        gatewayManager = gatewayManager
+        gatewayManager = gatewayManager,
+        networkSummaryFlow = networkMonitor.networkSummary
     )
 
     fun createDomainsViewModel(): DomainsViewModel = DomainsViewModel(
@@ -191,6 +205,7 @@ class AppContainer(context: Context) {
         trafficRepository = trafficRepository,
         deviceDao = database.deviceDao(),
         securityEventDao = database.securityEventDao(),
+        networkSummaryFlow = networkMonitor.networkSummary,
         timeProvider = timeProvider
     )
 

@@ -143,8 +143,14 @@ fun DevicesScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val headerSubtitle = if (state.isWifiConnected) {
+                            val wifiLabel = state.currentWifiName ?: "Current Wi-Fi"
+                            "$wifiLabel • ${state.scanState.statusNote}"
+                        } else {
+                            "Connect to Wi-Fi to view devices"
+                        }
                         Text(
-                            text = state.scanState.statusNote,
+                            text = headerSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = WifiGuardColors.TextSecondary,
                             maxLines = 2,

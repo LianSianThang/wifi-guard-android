@@ -76,7 +76,8 @@ class LocalNetworkScanner(
     suspend fun scanNow(): Result<List<NetworkDevice>> = withContext(dispatchers.io) {
         networkMonitor.refreshNow()
         val summary = networkMonitor.networkSummary.value
-        if (!summary.isWifiConnected || summary.localIp == null) {
+        val networkKey = summary.wifiNetworkKey
+        if (!summary.isWifiConnected || summary.localIp == null || networkKey == null) {
             _scanState.value = ScanProgressState(
                 isScanning = false,
                 lastScanEpochMs = timeProvider.nowEpochMs(),
@@ -187,7 +188,7 @@ class LocalNetworkScanner(
             }
         }
 
-        val existingEntities = deviceDao.getAllOnce().associateBy { it.id }
+        val existingEntities = deviceDao.getAllByNetworkKeyOnce(networkKey).associateBy { it.id }
         val existingByIp = existingEntities.values.filter { it.ipAddress != null }.associateBy { it.ipAddress!! }
         val autoClassifyPending = settingDao.getValue(SettingKeys.AUTO_CLASSIFY_PENDING)?.toBooleanStrictOrNull() ?: true
 
@@ -199,7 +200,7 @@ class LocalNetworkScanner(
                 macAddress = mac,
                 ipAddress = item.ip,
                 hostname = item.hostname,
-                subnetSignature = subnetSig,
+                subnetSignature = networkKey,
                 isLocalDevice = item.isLocalDevice,
                 isGateway = item.isGateway
             )
@@ -249,6 +250,7 @@ class LocalNetworkScanner(
                 isGateway = item.isGateway || (previous?.isGateway == true),
                 discoverySources = (previous?.discoverySources.orEmpty()) + item.sources,
                 subnetSignature = subnetSig,
+                wifiNetworkKey = networkKey,
                 pausedUntilEpochMs = previous?.pausedUntilEpochMs
             )
             resolvedDevices += device
@@ -269,7 +271,10 @@ class LocalNetworkScanner(
 
         deviceDao.upsertAll(resolvedDevices.map { it.toEntity() })
         if (resolvedDevices.isNotEmpty()) {
-            deviceDao.markOfflineExcept(resolvedDevices.map { it.id })
+            deviceDao.markOfflineExceptForNetwork(networkKey, resolvedDevices.map { it.id })
+        }
+        if (!skipSubnetForUnboundVpn && !vpnSweepFiltered) {
+            deviceDao.pruneStaleUnverifiedForNetwork(networkKey, now - 24L * 60L * 60L * 1000L)
         }
 
         val scanNote = when {

@@ -32,6 +32,8 @@ data class DevicesUiState(
     val selectedFilter: DeviceFilter = DeviceFilter.ALL,
     val scanState: ScanProgressState = ScanProgressState(),
     val gatewayState: ActiveGatewayState = ActiveGatewayState(),
+    val currentWifiName: String? = null,
+    val isWifiConnected: Boolean = false,
     val lastFeedbackMessage: String? = null
 )
 
@@ -76,6 +78,11 @@ class DevicesViewModel(
             selectedFilter = filter,
             scanState = scan,
             gatewayState = gw
+        )
+    }.combine(repository.networkSummary) { state, net ->
+        state.copy(
+            currentWifiName = net.ssid,
+            isWifiConnected = net.isWifiConnected
         )
     }.combine(feedbackMessage) { state, msg ->
         state.copy(lastFeedbackMessage = msg)

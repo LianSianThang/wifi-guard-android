@@ -15,6 +15,10 @@ class BlacklistRepository(
         deviceDao.observeByTrustStatus(DeviceTrustStatus.BLACKLISTED.name)
             .map { list -> list.map { it.toDomain() } }
 
+    fun observeBlacklistedDevicesForNetwork(networkKey: String): Flow<List<NetworkDevice>> =
+        deviceDao.observeByNetworkAndTrustStatus(networkKey, DeviceTrustStatus.BLACKLISTED.name)
+            .map { list -> list.map { it.toDomain() } }
+
     suspend fun blacklistDevice(deviceId: String, reason: BlacklistReason) {
         deviceDao.updateTrustStatus(
             id = deviceId,

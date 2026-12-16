@@ -6,14 +6,20 @@ import com.wifiguard.blacklist.BlacklistRepository
 import com.wifiguard.core.model.BlacklistReason
 import com.wifiguard.core.model.FirewallRule
 import com.wifiguard.core.model.NetworkDevice
+import com.wifiguard.core.model.NetworkSummary
 import com.wifiguard.core.model.WhitelistCategory
 import com.wifiguard.gateway.ActiveGatewayState
 import com.wifiguard.gateway.GatewayConnectionManager
 import com.wifiguard.whitelist.WhitelistRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -27,19 +33,28 @@ data class FirewallUiState(
     val statusBanner: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FirewallViewModel(
     private val firewallEngine: FirewallEngine,
     whitelistRepository: WhitelistRepository,
     blacklistRepository: BlacklistRepository,
-    gatewayManager: GatewayConnectionManager
+    gatewayManager: GatewayConnectionManager,
+    networkSummaryFlow: StateFlow<NetworkSummary>
 ) : ViewModel() {
 
     private val statusBanner = MutableStateFlow<String?>(null)
+    private val networkKeyFlow = networkSummaryFlow.map { it.wifiNetworkKey }.distinctUntilChanged()
 
     val uiState: StateFlow<FirewallUiState> = combine(
-        whitelistRepository.observeWhitelistedDevices(),
-        whitelistRepository.observePendingApprovalDevices(),
-        blacklistRepository.observeBlacklistedDevices(),
+        networkKeyFlow.flatMapLatest { key ->
+            if (key == null) flowOf(emptyList()) else whitelistRepository.observeWhitelistedDevicesForNetwork(key)
+        },
+        networkKeyFlow.flatMapLatest { key ->
+            if (key == null) flowOf(emptyList()) else whitelistRepository.observePendingApprovalDevicesForNetwork(key)
+        },
+        networkKeyFlow.flatMapLatest { key ->
+            if (key == null) flowOf(emptyList()) else blacklistRepository.observeBlacklistedDevicesForNetwork(key)
+        },
         firewallEngine.observeRules(),
         firewallEngine.observeDefaultDenyEnabled()
     ) { white, pending, black, rules, defaultDeny ->

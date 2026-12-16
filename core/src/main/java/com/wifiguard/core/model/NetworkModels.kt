@@ -1,5 +1,6 @@
 package com.wifiguard.core.model
 
+import com.wifiguard.core.identity.DeviceIdentityKey
 import kotlinx.serialization.Serializable
 
 /**
@@ -30,6 +31,13 @@ data class NetworkSummary(
 ) {
     val isWifiConnected: Boolean
         get() = connectionState == NetworkConnectionState.CONNECTED_WIFI
+
+    val wifiNetworkKey: String?
+        get() = if (isWifiConnected) {
+            DeviceIdentityKey.wifiNetworkKey(ssid, bssid, gatewayIp, subnetPrefixLength)
+        } else {
+            null
+        }
 }
 
 enum class DeviceTrustStatus {
@@ -107,6 +115,7 @@ data class NetworkDevice(
     val isGateway: Boolean = false,
     val discoverySources: Set<DiscoverySource> = emptySet(),
     val subnetSignature: String? = null,
+    val wifiNetworkKey: String? = null,
     val pausedUntilEpochMs: Long? = null
 ) {
     fun isPausedAt(nowEpochMs: Long): Boolean =

@@ -24,10 +24,14 @@ import com.wifiguard.firewall.FirewallEngine
 import com.wifiguard.gateway.ActiveGatewayState
 import com.wifiguard.gateway.GatewayConnectionManager
 import com.wifiguard.trafficmonitor.TrafficRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -48,6 +52,7 @@ data class DashboardUiState(
     val nowEpochMs: Long = 0L
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModel(
     private val networkMonitor: NetworkEnvironmentMonitor,
     private val scanner: LocalNetworkScanner,
@@ -62,7 +67,13 @@ class DashboardViewModel(
 
     private val feedback = MutableStateFlow<String?>(null)
 
-    private val deviceStatsFlow = deviceDao.observeAll().map { entities ->
+    private val deviceStatsFlow = networkMonitor.networkSummary
+        .map { it.wifiNetworkKey }
+        .distinctUntilChanged()
+        .flatMapLatest { key ->
+            if (key == null) flowOf(emptyList()) else deviceDao.observeByNetworkKey(key)
+        }
+        .map { entities ->
         val now = timeProvider.nowEpochMs()
         val devices = entities.map { it.toDomain() }
         val counts = DeviceCounts(

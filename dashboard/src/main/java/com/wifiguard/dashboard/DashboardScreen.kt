@@ -364,7 +364,8 @@ fun DashboardScreen(
                             value = state.deviceCounts.total.toString(),
                             accent = WifiGuardColors.CyanPrimary,
                             icon = Icons.Outlined.Devices,
-                            subtitle = "Discovered hosts",
+                            subtitle = net.ssid?.let { "On $it" }
+                                ?: if (net.isWifiConnected) "On current Wi-Fi" else "Not connected",
                             onClick = { onNavigateToDevices(null) },
                             modifier = Modifier.weight(1f)
                         )

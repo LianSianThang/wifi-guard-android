@@ -3,6 +3,7 @@ package com.wifiguard.devicemanagement
 import com.wifiguard.core.model.BlacklistReason
 import com.wifiguard.core.model.FirewallOperationResult
 import com.wifiguard.core.model.NetworkDevice
+import com.wifiguard.core.model.NetworkSummary
 import com.wifiguard.core.model.WhitelistCategory
 import com.wifiguard.database.dao.DeviceDao
 import com.wifiguard.database.mapper.toDomain
@@ -11,21 +12,37 @@ import com.wifiguard.devicediscovery.ScanProgressState
 import com.wifiguard.firewall.FirewallEngine
 import com.wifiguard.gateway.ActiveGatewayState
 import com.wifiguard.gateway.GatewayConnectionManager
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 class DeviceRepository(
     private val deviceDao: DeviceDao,
     private val scanner: LocalNetworkScanner,
     private val firewallEngine: FirewallEngine,
-    private val gatewayManager: GatewayConnectionManager
+    private val gatewayManager: GatewayConnectionManager,
+    private val networkSummaryFlow: StateFlow<NetworkSummary>
 ) {
     val scanState: StateFlow<ScanProgressState> = scanner.scanState
     val gatewayState: StateFlow<ActiveGatewayState> = gatewayManager.state
+    val networkSummary: StateFlow<NetworkSummary> = networkSummaryFlow
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observeDevices(): Flow<List<NetworkDevice>> =
-        deviceDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+        networkSummaryFlow
+            .map { it.wifiNetworkKey }
+            .distinctUntilChanged()
+            .flatMapLatest { key ->
+                if (key == null) {
+                    flowOf(emptyList())
+                } else {
+                    deviceDao.observeByNetworkKey(key).map { rows -> rows.map { it.toDomain() } }
+                }
+            }
 
     fun observeDevice(deviceId: String): Flow<NetworkDevice?> =
         deviceDao.observeById(deviceId).map { it?.toDomain() }
@@ -59,5 +76,7 @@ class DeviceRepository(
         firewallEngine.resumeDevice(deviceId)
 
     suspend fun clearUnverifiedDevices(): Int =
-        deviceDao.clearUnverifiedDevices()
+        networkSummaryFlow.value.wifiNetworkKey?.let {
+            deviceDao.clearUnverifiedDevicesForNetwork(it)
+        } ?: deviceDao.clearUnverifiedDevices()
 }

@@ -36,7 +36,7 @@ Universal Android Wi-Fi Firewall, Network Monitor, Domain Filter, and Gateway Ma
 - **Multi-Method LAN Discovery & External-VPN Protection**:
   - `NetworkEnvironmentMonitor` tracks the physical Wi-Fi `Network` (`TRANSPORT_WIFI` without `TRANSPORT_VPN`) independently from active external VPN TUN interfaces.
   - `LocalNetworkScanner` & `HostProbeUtils` bind LAN sockets (`wifiNetwork.bindSocket(...)`), detect immediate TCP RST (`ECONNREFUSED`), probe common LAN ports (`80, 443, 135, 139, 445, 5357, 22, 53, 8080`), fall back to `/system/bin/ping`, and resolve hostnames via NetBIOS (`UDP/137`), direct gateway reverse-DNS PTR (`gatewayIp:53`), mDNS PTR (`224.0.0.251:5353`), `NsdManager`, and SSDP `<friendlyName>` XML lookup.
-  - Guards against VPN `/24` sweep false positives (`isLikelyVpnSweepFalsePositive`) and includes a one-tap **Clear Unverified Devices** cleanup (`clearUnverifiedDevices`).
+  - **Per-Wi-Fi Device Scoping**: Discovered devices, counts, trust/block lists, and automatic stale-host pruning are isolated per Wi-Fi network (`NetworkSummary.wifiNetworkKey`), preventing counts from accumulating across previously visited Wi-Fi networks, alongside a VPN `/24` sweep guard (`isLikelyVpnSweepFalsePositive`) and one-tap **Clear Unverified Devices** (`clearUnverifiedDevices`).
 - **Universal Gateway Integration (8 Provider Adapters)**:
   - Extensible `GatewayProvider` interface in `:gateway_integration` backed by 8 adapters in `:provider_adapters`:
     | Adapter | Protocol / Integration | Typical Capabilities |
@@ -51,7 +51,7 @@ Universal Android Wi-Fi Firewall, Network Monitor, Domain Filter, and Gateway Ma
     | `LinuxGatewayRestProvider` | Documented Linux gateway REST contract | Configurable REST host/firewall/stats integration |
 - **Access Control & Timed Exam Pause**:
   - Persistent Whitelist (`FAMILY`, `TRUSTED`, `MANUALLY_APPROVED`), Blacklist (`UNWANTED`, `UNAUTHORIZED`, `MANUALLY_BLOCKED`), pending-approval triage, optional gateway Default-Deny policy, and audited rule states (`PENDING`, `APPLIED`, `FAILED`, `LOCAL_ONLY`).
-  - Timed Pause / Exam Timer backed by Room schema v2 (`DeviceEntity.pausedUntilEpochMs`) with a background auto-resume loop every 30 seconds when connected to a compatible gateway.
+  - Timed Pause / Exam Timer backed by Room schema v3 (`DeviceEntity.pausedUntilEpochMs` and `wifiNetworkKey`) with a background auto-resume loop every 30 seconds when connected to a compatible gateway.
 - **Domain Filtering, Category Shields & Live DNS Feed**:
   - `LocalDnsVpnService` routes **only** virtual DNS (`10.215.0.1/32` -> `10.215.0.2/32`) via `VpnService` and `DnsPacketCodec` so non-DNS traffic bypasses the tunnel untouched.
   - One-tap starter shields in `CategoryBlockPresets` (`Adult`, `Social`, `Gaming`, `Ads`, `Trackers`, `Malware`), Family-Safe upstream DNS presets (`Cloudflare 1.1.1.1`, `Cloudflare Family 1.1.1.3`, `AdGuard Family 94.140.14.15`, `CleanBrowsing Adult 185.228.168.10`, `Quad9 9.9.9.9`), and Hosts/Text/JSON import & export (`DomainListSerializer`).
@@ -66,7 +66,7 @@ Universal Android Wi-Fi Firewall, Network Monitor, Domain Filter, and Gateway Ma
 | `:app` | Application entry point, `AppContainer` DI wiring, permission & `VpnService` consent launchers, TouchFlow responsive navigation |
 | `:core` | Pure domain models (`GatewayModels`, `DomainModels`, `FirewallModels`, `NetworkModels`, `TrafficModels`), `DeviceIdentityKey`, `MacAddressUtils`, validators |
 | `:security` | `AndroidKeystoreSecretVault` (AES-256-GCM), `RedactingLogger`, `GatewayTransportValidator`, destructive action definitions |
-| `:database` | Room `2.8.5` database (`WifiGuardDatabase`, schema v2), 8 entities/DAOs, entity-domain mappers |
+| `:database` | Room `2.8.5` database (`WifiGuardDatabase`, schema v3), 8 entities/DAOs, entity-domain mappers |
 | `:gateway_integration` | Manufacturer-independent `GatewayProvider` interface, `GatewaySession`, and `GatewayConnectionManager` |
 | `:provider_adapters` | 8 gateway adapters (`LocalOnly`, `OpenWrtUbus`, `AdGuardHome`, `PiHole`, `UpnpIgd`, `Tr064`, `Snmp`, `LinuxGatewayRest`) |
 | `:device_discovery` | `NetworkEnvironmentMonitor` and `LocalNetworkScanner` / `HostProbeUtils` (Wi-Fi-bound probes, TCP RST, ping, NetBIOS, DNS PTR, mDNS, SSDP, VPN guard) |
@@ -82,7 +82,7 @@ Universal Android Wi-Fi Firewall, Network Monitor, Domain Filter, and Gateway Ma
 
 ## Tech Stack & SDK Targets
 
-- **Application ID**: `com.wifiguard.app` (`versionCode = 1`, `versionName = "1.0.0"`)
+- **Application ID**: `com.wifiguard.app` (`versionCode = 2`, `versionName = "1.0.1"`)
 - **Android SDK**: `minSdk = 26` (Android 8.0+), `targetSdk = 36`, `compileSdk = 37`
 - **Build & Tooling**: AGP `9.5.3`, Kotlin `2.5.0`, KSP `2.3.15`, Gradle `9.6.0`
 - **Libraries**: Jetpack Compose BOM `2026.09.00`, Material 3, Navigation Compose `2.10.2`, Lifecycle `2.11.1`, Room `2.8.5`, Coroutines `1.11.0`, Kotlinx Serialization `1.11.0`, OkHttp `5.5.1`, Retrofit `3.0.0`
@@ -103,7 +103,7 @@ Universal Android Wi-Fi Firewall, Network Monitor, Domain Filter, and Gateway Ma
 $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
-# Run all 28 unit tests across 8 suites
+# Run all 31 unit tests across 8 suites
 .\gradlew.bat testDebugUnitTest --no-daemon
 
 # Build debug or release APK locally

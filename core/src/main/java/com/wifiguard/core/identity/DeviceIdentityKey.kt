@@ -26,7 +26,7 @@ object DeviceIdentityKey {
         val subnet = subnetSignature?.trim()?.lowercase()?.ifEmpty { "default-lan" } ?: "default-lan"
 
         val rawKey = when {
-            normalizedMac != null && !isRandomized -> "mac:$normalizedMac"
+            normalizedMac != null && !isRandomized -> "mac:$subnet:$normalizedMac"
             isLocalDevice -> "local:$subnet"
             isGateway -> "gw:$subnet:${ipAddress?.trim().orEmpty()}"
             !hostname.isNullOrBlank() -> "host:$subnet:${hostname.trim().lowercase()}"
@@ -35,6 +35,30 @@ object DeviceIdentityKey {
             else -> "anon:$subnet:${System.nanoTime()}"
         }
         return sha256Short(rawKey)
+    }
+
+    fun wifiNetworkKey(
+        ssid: String?,
+        bssid: String?,
+        gatewayIp: String?,
+        prefixLength: Int?
+    ): String? {
+        val subnet = subnetSignature(gatewayIp, prefixLength)
+        val cleanSsid = ssid
+            ?.trim()
+            ?.trim('"')
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("<unknown ssid>", ignoreCase = true) }
+            ?.lowercase()
+        val cleanBssid = MacAddressUtils.normalize(bssid)?.takeIf { it != "02:00:00:00:00:00" }
+        return when {
+            cleanSsid != null && subnet != null -> "ssid:$cleanSsid|$subnet"
+            cleanSsid != null -> "ssid:$cleanSsid"
+            cleanBssid != null && subnet != null -> "bssid:$cleanBssid|$subnet"
+            cleanBssid != null -> "bssid:$cleanBssid"
+            subnet != null -> "subnet:$subnet"
+            else -> null
+        }
     }
 
     fun subnetSignature(gatewayIp: String?, prefixLength: Int?): String? {

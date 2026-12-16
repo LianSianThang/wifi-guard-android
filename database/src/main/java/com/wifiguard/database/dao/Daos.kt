@@ -19,6 +19,9 @@ interface DeviceDao {
     @Query("SELECT * FROM devices ORDER BY isGateway DESC, isLocalDevice DESC, connectionStatus ASC, lastSeenEpochMs DESC")
     fun observeAll(): Flow<List<DeviceEntity>>
 
+    @Query("SELECT * FROM devices WHERE wifiNetworkKey = :networkKey ORDER BY isGateway DESC, isLocalDevice DESC, connectionStatus ASC, lastSeenEpochMs DESC")
+    fun observeByNetworkKey(networkKey: String): Flow<List<DeviceEntity>>
+
     @Query("SELECT * FROM devices WHERE id = :id LIMIT 1")
     fun observeById(id: String): Flow<DeviceEntity?>
 
@@ -28,8 +31,14 @@ interface DeviceDao {
     @Query("SELECT * FROM devices")
     suspend fun getAllOnce(): List<DeviceEntity>
 
+    @Query("SELECT * FROM devices WHERE wifiNetworkKey = :networkKey")
+    suspend fun getAllByNetworkKeyOnce(networkKey: String): List<DeviceEntity>
+
     @Query("SELECT * FROM devices WHERE trustStatus = :status ORDER BY lastSeenEpochMs DESC")
     fun observeByTrustStatus(status: String): Flow<List<DeviceEntity>>
+
+    @Query("SELECT * FROM devices WHERE wifiNetworkKey = :networkKey AND trustStatus = :status ORDER BY lastSeenEpochMs DESC")
+    fun observeByNetworkAndTrustStatus(networkKey: String, status: String): Flow<List<DeviceEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(devices: List<DeviceEntity>)
@@ -51,6 +60,9 @@ interface DeviceDao {
     @Query("UPDATE devices SET connectionStatus = :status WHERE id NOT IN (:activeIds) AND connectionStatus = 'ONLINE'")
     suspend fun markOfflineExcept(activeIds: List<String>, status: String = "OFFLINE")
 
+    @Query("UPDATE devices SET connectionStatus = :status WHERE wifiNetworkKey = :networkKey AND id NOT IN (:activeIds) AND connectionStatus = 'ONLINE'")
+    suspend fun markOfflineExceptForNetwork(networkKey: String, activeIds: List<String>, status: String = "OFFLINE")
+
     @Query("UPDATE devices SET pausedUntilEpochMs = :pausedUntilEpochMs WHERE id = :id")
     suspend fun updatePauseUntil(id: String, pausedUntilEpochMs: Long?)
 
@@ -59,6 +71,12 @@ interface DeviceDao {
 
     @Query("DELETE FROM devices WHERE isLocalDevice = 0 AND isGateway = 0 AND trustStatus != 'TRUSTED' AND trustStatus != 'BLACKLISTED'")
     suspend fun clearUnverifiedDevices(): Int
+
+    @Query("DELETE FROM devices WHERE wifiNetworkKey = :networkKey AND isLocalDevice = 0 AND isGateway = 0 AND trustStatus != 'TRUSTED' AND trustStatus != 'BLACKLISTED'")
+    suspend fun clearUnverifiedDevicesForNetwork(networkKey: String): Int
+
+    @Query("DELETE FROM devices WHERE wifiNetworkKey = :networkKey AND isLocalDevice = 0 AND isGateway = 0 AND connectionStatus != 'ONLINE' AND trustStatus != 'TRUSTED' AND trustStatus != 'BLACKLISTED' AND customName IS NULL AND lastSeenEpochMs < :olderThanEpochMs")
+    suspend fun pruneStaleUnverifiedForNetwork(networkKey: String, olderThanEpochMs: Long): Int
 }
 
 @Dao

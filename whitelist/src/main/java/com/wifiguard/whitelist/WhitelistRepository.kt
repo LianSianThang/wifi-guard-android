@@ -15,8 +15,16 @@ class WhitelistRepository(
         deviceDao.observeByTrustStatus(DeviceTrustStatus.TRUSTED.name)
             .map { list -> list.map { it.toDomain() } }
 
+    fun observeWhitelistedDevicesForNetwork(networkKey: String): Flow<List<NetworkDevice>> =
+        deviceDao.observeByNetworkAndTrustStatus(networkKey, DeviceTrustStatus.TRUSTED.name)
+            .map { list -> list.map { it.toDomain() } }
+
     fun observePendingApprovalDevices(): Flow<List<NetworkDevice>> =
         deviceDao.observeByTrustStatus(DeviceTrustStatus.PENDING_APPROVAL.name)
+            .map { list -> list.map { it.toDomain() } }
+
+    fun observePendingApprovalDevicesForNetwork(networkKey: String): Flow<List<NetworkDevice>> =
+        deviceDao.observeByNetworkAndTrustStatus(networkKey, DeviceTrustStatus.PENDING_APPROVAL.name)
             .map { list -> list.map { it.toDomain() } }
 
     suspend fun approveDevice(deviceId: String, category: WhitelistCategory) {

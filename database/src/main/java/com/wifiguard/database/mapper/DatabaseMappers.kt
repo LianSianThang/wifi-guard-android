@@ -53,6 +53,7 @@ fun DeviceEntity.toDomain(): NetworkDevice = NetworkDevice(
         .mapNotNull { token -> enumValueOrNull<DiscoverySource>(token.trim()) }
         .toSet(),
     subnetSignature = subnetSignature,
+    wifiNetworkKey = wifiNetworkKey,
     pausedUntilEpochMs = pausedUntilEpochMs
 )
 
@@ -79,6 +80,7 @@ fun NetworkDevice.toEntity(): DeviceEntity = DeviceEntity(
     isGateway = isGateway,
     discoverySourcesCsv = discoverySources.joinToString(",") { it.name },
     subnetSignature = subnetSignature,
+    wifiNetworkKey = wifiNetworkKey,
     pausedUntilEpochMs = pausedUntilEpochMs
 )
 

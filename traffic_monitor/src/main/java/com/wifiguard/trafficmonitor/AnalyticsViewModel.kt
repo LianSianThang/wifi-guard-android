@@ -3,6 +3,7 @@ package com.wifiguard.trafficmonitor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wifiguard.core.model.NetworkDevice
+import com.wifiguard.core.model.NetworkSummary
 import com.wifiguard.core.model.ProtocolInsight
 import com.wifiguard.core.model.SecurityEvent
 import com.wifiguard.core.model.TrafficSample
@@ -17,7 +18,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -36,14 +39,24 @@ class AnalyticsViewModel(
     private val trafficRepository: TrafficRepository,
     deviceDao: DeviceDao,
     securityEventDao: SecurityEventDao,
+    networkSummaryFlow: StateFlow<NetworkSummary>,
     private val timeProvider: TimeProvider
 ) : ViewModel() {
 
     private val timeframe = MutableStateFlow(TrafficTimeframe.HOUR_1)
 
-    private val perDeviceFlow = deviceDao.observeAll().map { list ->
-        list.map { it.toDomain() }.filter { it.rxBytes != null || it.txBytes != null }
-    }
+    private val perDeviceFlow = networkSummaryFlow
+        .map { it.wifiNetworkKey }
+        .distinctUntilChanged()
+        .flatMapLatest { key ->
+            if (key == null) {
+                flowOf(emptyList())
+            } else {
+                deviceDao.observeByNetworkKey(key).map { list ->
+                    list.map { it.toDomain() }.filter { it.rxBytes != null || it.txBytes != null }
+                }
+            }
+        }
 
     private val anomaliesFlow = securityEventDao.observeRecent(50).map { list ->
         list.map { it.toDomain() }.filter { it.category.name == "TRAFFIC_ANOMALY" }
